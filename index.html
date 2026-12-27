@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <title>Italiano Lernen</title>
+  <style>
+    body { font-family: system-ui; max-width: 600px; margin: 40px auto; padding: 20px; }
+    .message { margin: 10px 0; padding: 10px; border-radius: 8px; }
+    .user { background: #e3f2fd; }
+    .ai { background: #f5f5f5; }
+    input, button { padding: 10px; margin: 5px 0; width: 100%; }
+  </style>
+</head>
+<body>
+  <h1>Italiano Lernen</h1>
+  <p>Grundgerüst – hier kommt die interaktive Session hin.</p>
+  <div id="chat"></div>
+  <input id="input" placeholder="Deine Antwort oder neue Anweisung..." />
+  <button onclick="send()">Senden</button>
+
+  <script>
+    // Hier kommt später die LLM-Anbindung und Fortschrittslogik
+    function send() {
+      const text = document.getElementById('input').value;
+      if (!text) return;
+      const chat = document.getElementById('chat');
+      chat.innerHTML += `<div class="message user">${text}</div>`;
+      chat.innerHTML += `<div class="message ai">(Hier würde die KI antworten – noch nicht angebunden)</div>`;
+      document.getElementById('input').value = '';
+    }
+  </script>
+</body>
+</html>
