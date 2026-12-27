@@ -2,15 +2,18 @@
 
 Persönliche Italienisch-Lern-App. Du bestimmst die Lernmethode – die App folgt.
 
-## Schnellstart (lokal)
-1. Ollama installieren: https://ollama.com
-2. Modell ziehen: `ollama pull llama3.1` (oder ein anderes gutes Modell)
-3. `index.html` im Browser öffnen
-4. In der App kannst du direkt Regeln ändern, indem du im Antwortfeld z. B. schreibst: "Regel ändern: ..." oder "Neue Regel: ..."
+## Nutzung auf dem Handy (Cloud)
+1. Repo öffnen und `index.html` im Browser laden (oder lokal hosten)
+2. Auf "API-Key / Einstellungen" klicken und deinen Key eintragen (wird nur lokal im Browser gespeichert)
+3. In `config.js` den `mode` auf `'cloud'` lassen und die URL/Modell anpassen falls nötig
 
-## Speicher
-- Primär: localStorage (sofort nutzbar)
-- Optional: Supabase (Konfiguration in `config.js`)
+## Später lokal (Computer)
+- `mode: 'local'` in config.js setzen
+- Ollama installieren und Modell ziehen
 
-## Regeln anpassen
-Während des Lernens einfach im Eingabefeld schreiben, was du ändern willst. Die App erkennt Änderungswünsche und speichert sie.
+## Regeln ändern
+Einfach im Eingabefeld schreiben, z.B.:
+- "Neue Regel: immer nur eine Frage"
+- "Regel ändern: keine Zahlen mehr"
+
+Die App speichert die Änderung automatisch.

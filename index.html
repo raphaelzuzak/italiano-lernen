@@ -3,22 +3,32 @@
 <head>
   <meta charset="UTF-8">
   <title>Italiano Lernen</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
-    body { font-family: system-ui; max-width: 700px; margin: 30px auto; padding: 20px; background: #fafafa; }
+    body { font-family: system-ui; max-width: 700px; margin: 20px auto; padding: 15px; background: #fafafa; }
     .message { margin: 12px 0; padding: 12px; border-radius: 10px; line-height: 1.4; }
     .user { background: #e3f2fd; }
     .ai { background: #fff; border: 1px solid #eee; }
-    #chat { min-height: 400px; }
-    input, button, textarea { padding: 12px; margin: 6px 0; width: 100%; box-sizing: border-box; font-size: 16px; }
+    #chat { min-height: 50vh; }
+    textarea, button, input { padding: 12px; margin: 6px 0; width: 100%; box-sizing: border-box; font-size: 16px; }
     button { background: #1976d2; color: white; border: none; border-radius: 6px; cursor: pointer; }
-    .rules { background: #fff8e1; padding: 10px; border-radius: 8px; margin-bottom: 20px; font-size: 14px; }
+    .rules { background: #fff8e1; padding: 10px; border-radius: 8px; margin-bottom: 15px; font-size: 13px; }
+    .settings { background: #f0f0f0; padding: 10px; border-radius: 8px; margin-bottom: 15px; font-size: 14px; }
   </style>
 </head>
 <body>
   <h1>Italiano Lernen</h1>
+  <div class="settings">
+    Modus: <strong id="mode-display"></strong><br>
+    <button onclick="toggleSettings()">API-Key / Einstellungen</button>
+    <div id="settings-panel" style="display:none; margin-top:10px;">
+      <input id="api-key" type="password" placeholder="API-Key (wird nur lokal gespeichert)">
+      <button onclick="saveApiKey()">Key speichern</button>
+    </div>
+  </div>
   <div class="rules" id="rules-display">Lade Regeln...</div>
   <div id="chat"></div>
-  <textarea id="input" rows="3" placeholder="Antwort oder Änderungswunsch (z.B. 'Neue Regel: immer nur 1 Frage')..."></textarea>
+  <textarea id="input" rows="3" placeholder="Antwort oder Änderungswunsch (z.B. 'Neue Regel: ...')..."></textarea>
   <button onclick="send()">Senden</button>
 
   <script src="config.js"></script>
@@ -38,14 +48,65 @@ Wichtige Regeln:
 - Der Nutzer kann jederzeit Regeln ändern oder neue hinzufügen, indem er es im Antwortfeld schreibt`;
 
     function updateRulesDisplay() {
-      document.getElementById('rules-display').innerText = 'Aktuelle Regeln (gekürzt): ' + rules.substring(0, 200) + '...';
+      document.getElementById('rules-display').innerText = 'Aktuelle Regeln (gekürzt): ' + rules.substring(0, 180) + '...';
     }
     updateRulesDisplay();
+    document.getElementById('mode-display').innerText = CONFIG.mode;
 
     function saveRules(newRules) {
       rules = newRules;
       localStorage.setItem('learningRules', rules);
       updateRulesDisplay();
+    }
+
+    function toggleSettings() {
+      const panel = document.getElementById('settings-panel');
+      panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+    }
+
+    function saveApiKey() {
+      const key = document.getElementById('api-key').value;
+      if (key) {
+        localStorage.setItem('cloudApiKey', key);
+        alert('Key gespeichert (nur lokal)');
+      }
+    }
+
+    async function callCloud(prompt) {
+      const key = localStorage.getItem('cloudApiKey') || CONFIG.cloudApiKey;
+      if (!key) throw new Error('Kein API-Key gesetzt');
+
+      const response = await fetch(CONFIG.cloudUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + key
+        },
+        body: JSON.stringify({
+          model: CONFIG.cloudModel,
+          messages: [
+            { role: 'system', content: rules },
+            { role: 'user', content: prompt }
+          ],
+          temperature: 0.7
+        })
+      });
+      const data = await response.json();
+      return data.choices?.[0]?.message?.content || 'Keine Antwort';
+    }
+
+    async function callLocal(prompt) {
+      const response = await fetch(CONFIG.ollamaUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: CONFIG.ollamaModel,
+          prompt: rules + '\n\nLernender: ' + prompt + '\n\nLehrer:',
+          stream: false
+        })
+      });
+      const data = await response.json();
+      return data.response || 'Keine Antwort';
     }
 
     async function send() {
@@ -57,29 +118,25 @@ Wichtige Regeln:
       chat.innerHTML += `<div class="message user">${text}</div>`;
       input.value = '';
 
-      // Check if user wants to change rules
-      if (text.toLowerCase().includes('regel') || text.toLowerCase().includes('rule') || text.toLowerCase().startsWith('neue regel') || text.toLowerCase().startsWith('regel ändern')) {
-        const updated = rules + '\n\nZusätzliche Anweisung vom Nutzer: ' + text;
+      // Regel-Änderung erkennen
+      const lower = text.toLowerCase();
+      if (lower.includes('regel') || lower.includes('rule') || lower.startsWith('neue regel') || lower.startsWith('regel ändern') || lower.startsWith('hinzufügen')) {
+        const updated = rules + '\n\nZusätzliche Anweisung: ' + text;
         saveRules(updated);
         chat.innerHTML += `<div class="message ai">Regel aktualisiert und gespeichert.</div>`;
         return;
       }
 
-      // Call Ollama
       try {
-        const response = await fetch(CONFIG.ollamaUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            model: CONFIG.model,
-            prompt: rules + '\n\nLernender: ' + text + '\n\nLehrer:',
-            stream: false
-          })
-        });
-        const data = await response.json();
-        chat.innerHTML += `<div class="message ai">${data.response || 'Keine Antwort'}</div>`;
+        let reply;
+        if (CONFIG.mode === 'local') {
+          reply = await callLocal(text);
+        } else {
+          reply = await callCloud(text);
+        }
+        chat.innerHTML += `<div class="message ai">${reply}</div>`;
       } catch (e) {
-        chat.innerHTML += `<div class="message ai">Fehler: Ollama nicht erreichbar. Läuft Ollama? (${e.message})</div>`;
+        chat.innerHTML += `<div class="message ai">Fehler: ${e.message}<br>Prüfe API-Key oder wechsle den Modus in config.js</div>`;
       }
       chat.scrollTop = chat.scrollHeight;
     }
