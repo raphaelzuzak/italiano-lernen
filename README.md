@@ -2,17 +2,15 @@
 
 Persönliche Italienisch-Lern-App. Du bestimmst die Lernmethode – die App folgt.
 
-## Ziele
-- Fokus auf Sprechen und Lesen
-- Volle Kontrolle über Tempo, Regeln und Stil
-- Persistenter Fortschritt (kein Kontext-Limit)
-- Spaced Repetition
-- Browser-basiert
+## Schnellstart (lokal)
+1. Ollama installieren: https://ollama.com
+2. Modell ziehen: `ollama pull llama3.1` (oder ein anderes gutes Modell)
+3. `index.html` im Browser öffnen
+4. In der App kannst du direkt Regeln ändern, indem du im Antwortfeld z. B. schreibst: "Regel ändern: ..." oder "Neue Regel: ..."
 
-## Tech-Stack (geplant)
-- Next.js (Frontend)
-- Supabase oder lokal (Daten)
-- LLM: lokal wenn möglich, sonst Grok/OpenAI-kompatibel
+## Speicher
+- Primär: localStorage (sofort nutzbar)
+- Optional: Supabase (Konfiguration in `config.js`)
 
-## Deine aktuellen Lernregeln (aus dem Chat)
-Siehe `system-prompt.md`
+## Regeln anpassen
+Während des Lernens einfach im Eingabefeld schreiben, was du ändern willst. Die App erkennt Änderungswünsche und speichert sie.
