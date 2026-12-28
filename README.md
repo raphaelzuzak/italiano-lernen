@@ -1,19 +1,30 @@
 # Italiano Lernen
 
-Persönliche Italienisch-Lern-App. Du bestimmst die Lernmethode – die App folgt.
+Persönliche Italienisch-Lern-App mit Login.
 
-## Nutzung auf dem Handy (Cloud)
-1. Repo öffnen und `index.html` im Browser laden (oder lokal hosten)
-2. Auf "API-Key / Einstellungen" klicken und deinen Key eintragen (wird nur lokal im Browser gespeichert)
-3. In `config.js` den `mode` auf `'cloud'` lassen und die URL/Modell anpassen falls nötig
+## Supabase einrichten (einmalig)
+1. Gehe zu https://supabase.com und erstelle ein kostenloses Projekt
+2. Unter Project Settings → API findest du:
+   - Project URL
+   - anon public key
+3. Trage beide Werte in `config.js` ein
+4. Unter SQL Editor führe dieses SQL aus:
 
-## Später lokal (Computer)
-- `mode: 'local'` in config.js setzen
-- Ollama installieren und Modell ziehen
+```sql
+create table user_settings (
+  user_id uuid references auth.users primary key,
+  api_key text,
+  rules text,
+  updated_at timestamp with time zone default now()
+);
 
-## Regeln ändern
-Einfach im Eingabefeld schreiben, z.B.:
-- "Neue Regel: immer nur eine Frage"
-- "Regel ändern: keine Zahlen mehr"
+alter table user_settings enable row level security;
 
-Die App speichert die Änderung automatisch.
+create policy "Users can manage own settings"
+on user_settings for all
+using (auth.uid() = user_id);
+```
+
+5. Unter Authentication → Providers → Email aktivieren (Magic Link ist standardmäßig an)
+
+Danach kannst du dich mit E-Mail anmelden und dein API-Key + Regeln werden pro Konto gespeichert.

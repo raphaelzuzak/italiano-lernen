@@ -4,36 +4,104 @@
   <meta charset="UTF-8">
   <title>Italiano Lernen</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     body { font-family: system-ui; max-width: 700px; margin: 20px auto; padding: 15px; background: #fafafa; }
     .message { margin: 12px 0; padding: 12px; border-radius: 10px; line-height: 1.4; }
     .user { background: #e3f2fd; }
     .ai { background: #fff; border: 1px solid #eee; }
-    #chat { min-height: 50vh; }
+    #chat { min-height: 40vh; }
     textarea, button, input { padding: 12px; margin: 6px 0; width: 100%; box-sizing: border-box; font-size: 16px; }
     button { background: #1976d2; color: white; border: none; border-radius: 6px; cursor: pointer; }
     .rules { background: #fff8e1; padding: 10px; border-radius: 8px; margin-bottom: 15px; font-size: 13px; }
-    .settings { background: #f0f0f0; padding: 10px; border-radius: 8px; margin-bottom: 15px; font-size: 14px; }
+    .auth, .settings { background: #f0f0f0; padding: 12px; border-radius: 8px; margin-bottom: 15px; }
+    .hidden { display: none; }
   </style>
 </head>
 <body>
   <h1>Italiano Lernen</h1>
-  <div class="settings">
-    Modus: <strong id="mode-display"></strong><br>
-    <button onclick="toggleSettings()">API-Key / Einstellungen</button>
-    <div id="settings-panel" style="display:none; margin-top:10px;">
-      <input id="api-key" type="password" placeholder="API-Key (wird nur lokal gespeichert)">
+
+  <div id="auth-section" class="auth">
+    <h3>Anmelden</h3>
+    <input id="email" type="email" placeholder="E-Mail">
+    <button onclick="signIn()">Magic Link senden</button>
+    <p id="auth-status"></p>
+  </div>
+
+  <div id="app-section" class="hidden">
+    <div class="settings">
+      Eingeloggt als: <strong id="user-email"></strong>
+      <button onclick="signOut()">Abmelden</button>
+      <br><br>
+      <input id="api-key" type="password" placeholder="API-Key">
       <button onclick="saveApiKey()">Key speichern</button>
     </div>
+    <div class="rules" id="rules-display">Lade Regeln...</div>
+    <div id="chat"></div>
+    <textarea id="input" rows="3" placeholder="Antwort oder Änderungswunsch..."></textarea>
+    <button onclick="send()">Senden</button>
   </div>
-  <div class="rules" id="rules-display">Lade Regeln...</div>
-  <div id="chat"></div>
-  <textarea id="input" rows="3" placeholder="Antwort oder Änderungswunsch (z.B. 'Neue Regel: ...')..."></textarea>
-  <button onclick="send()">Senden</button>
 
   <script src="config.js"></script>
   <script>
-    let rules = localStorage.getItem('learningRules') || `Du bist ein Italienisch-Lehrer. Halte dich strikt an die Regeln des Lernenden.
+    const supabase = supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey);
+    let currentUser = null;
+    let rules = '';
+
+    async function init() {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session) {
+        currentUser = session.user;
+        showApp();
+        await loadUserData();
+      }
+      supabase.auth.onAuthStateChange((event, session) => {
+        if (session) {
+          currentUser = session.user;
+          showApp();
+          loadUserData();
+        } else {
+          currentUser = null;
+          showAuth();
+        }
+      });
+    }
+
+    function showAuth() {
+      document.getElementById('auth-section').classList.remove('hidden');
+      document.getElementById('app-section').classList.add('hidden');
+    }
+
+    function showApp() {
+      document.getElementById('auth-section').classList.add('hidden');
+      document.getElementById('app-section').classList.remove('hidden');
+      document.getElementById('user-email').innerText = currentUser.email;
+    }
+
+    async function signIn() {
+      const email = document.getElementById('email').value;
+      const { error } = await supabase.auth.signInWithOtp({ email });
+      document.getElementById('auth-status').innerText = error ? error.message : 'Link wurde gesendet. Prüfe deine E-Mail.';
+    }
+
+    async function signOut() {
+      await supabase.auth.signOut();
+    }
+
+    async function loadUserData() {
+      const { data } = await supabase.from('user_settings').select('*').eq('user_id', currentUser.id).single();
+      if (data) {
+        rules = data.rules || defaultRules();
+        if (data.api_key) document.getElementById('api-key').value = data.api_key;
+      } else {
+        rules = defaultRules();
+        await supabase.from('user_settings').insert({ user_id: currentUser.id, rules });
+      }
+      updateRulesDisplay();
+    }
+
+    function defaultRules() {
+      return `Du bist ein Italienisch-Lehrer. Halte dich strikt an die Regeln des Lernenden.
 
 Wichtige Regeln:
 - Max. 2 Fragen auf einmal
@@ -46,35 +114,28 @@ Wichtige Regeln:
 - Mische altes und neues Material
 - Fokus auf Sprechen und Lesen
 - Der Nutzer kann jederzeit Regeln ändern oder neue hinzufügen, indem er es im Antwortfeld schreibt`;
+    }
 
     function updateRulesDisplay() {
       document.getElementById('rules-display').innerText = 'Aktuelle Regeln (gekürzt): ' + rules.substring(0, 180) + '...';
     }
-    updateRulesDisplay();
-    document.getElementById('mode-display').innerText = CONFIG.mode;
 
-    function saveRules(newRules) {
+    async function saveRules(newRules) {
       rules = newRules;
-      localStorage.setItem('learningRules', rules);
+      await supabase.from('user_settings').upsert({ user_id: currentUser.id, rules });
       updateRulesDisplay();
     }
 
-    function toggleSettings() {
-      const panel = document.getElementById('settings-panel');
-      panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
-    }
-
-    function saveApiKey() {
+    async function saveApiKey() {
       const key = document.getElementById('api-key').value;
-      if (key) {
-        localStorage.setItem('cloudApiKey', key);
-        alert('Key gespeichert (nur lokal)');
-      }
+      await supabase.from('user_settings').upsert({ user_id: currentUser.id, api_key: key });
+      alert('API-Key gespeichert');
     }
 
     async function callCloud(prompt) {
-      const key = localStorage.getItem('cloudApiKey') || CONFIG.cloudApiKey;
-      if (!key) throw new Error('Kein API-Key gesetzt');
+      const { data } = await supabase.from('user_settings').select('api_key').eq('user_id', currentUser.id).single();
+      const key = data?.api_key;
+      if (!key) throw new Error('Kein API-Key gespeichert');
 
       const response = await fetch(CONFIG.cloudUrl, {
         method: 'POST',
@@ -91,22 +152,8 @@ Wichtige Regeln:
           temperature: 0.7
         })
       });
-      const data = await response.json();
-      return data.choices?.[0]?.message?.content || 'Keine Antwort';
-    }
-
-    async function callLocal(prompt) {
-      const response = await fetch(CONFIG.ollamaUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: CONFIG.ollamaModel,
-          prompt: rules + '\n\nLernender: ' + prompt + '\n\nLehrer:',
-          stream: false
-        })
-      });
-      const data = await response.json();
-      return data.response || 'Keine Antwort';
+      const result = await response.json();
+      return result.choices?.[0]?.message?.content || 'Keine Antwort';
     }
 
     async function send() {
@@ -118,28 +165,24 @@ Wichtige Regeln:
       chat.innerHTML += `<div class="message user">${text}</div>`;
       input.value = '';
 
-      // Regel-Änderung erkennen
       const lower = text.toLowerCase();
-      if (lower.includes('regel') || lower.includes('rule') || lower.startsWith('neue regel') || lower.startsWith('regel ändern') || lower.startsWith('hinzufügen')) {
+      if (lower.includes('regel') || lower.includes('rule') || lower.startsWith('neue regel') || lower.startsWith('regel ändern')) {
         const updated = rules + '\n\nZusätzliche Anweisung: ' + text;
-        saveRules(updated);
+        await saveRules(updated);
         chat.innerHTML += `<div class="message ai">Regel aktualisiert und gespeichert.</div>`;
         return;
       }
 
       try {
-        let reply;
-        if (CONFIG.mode === 'local') {
-          reply = await callLocal(text);
-        } else {
-          reply = await callCloud(text);
-        }
+        const reply = await callCloud(text);
         chat.innerHTML += `<div class="message ai">${reply}</div>`;
       } catch (e) {
-        chat.innerHTML += `<div class="message ai">Fehler: ${e.message}<br>Prüfe API-Key oder wechsle den Modus in config.js</div>`;
+        chat.innerHTML += `<div class="message ai">Fehler: ${e.message}</div>`;
       }
       chat.scrollTop = chat.scrollHeight;
     }
+
+    init();
   </script>
 </body>
 </html>
