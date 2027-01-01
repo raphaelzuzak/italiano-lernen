@@ -80,6 +80,13 @@
     .user { background: #e3f2fd; }
     .ai { background: #f5f5f5; }
     textarea { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #ddd; margin-top: 10px; }
+    #debug {
+      margin-top: 20px;
+      font-size: 11px;
+      color: #999;
+      word-break: break-all;
+      text-align: left;
+    }
   </style>
 </head>
 <body>
@@ -90,7 +97,8 @@
       <input id="email" type="email" placeholder="Deine E-Mail" autocomplete="email">
       <button id="send-btn" onclick="signIn()">Magic Link senden</button>
       <p id="auth-status"></p>
-      <p style="margin-top:20px; font-size:12px; color:#999;">Version 2 – mit verbessertem Feedback</p>
+      <p style="margin-top:20px; font-size:12px; color:#999;">Version 3 – Debug-Modus</p>
+      <div id="debug"></div>
     </div>
 
     <div id="app-section" class="app-section hidden">
@@ -107,27 +115,48 @@
 
   <script src="config.js"></script>
   <script>
-    const supabase = supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey);
+    let supabaseClient = null;
     let currentUser = null;
     let rules = '';
 
+    function logDebug(msg) {
+      const d = document.getElementById('debug');
+      if (d) d.innerHTML += msg + '<br>';
+      console.log(msg);
+    }
+
     async function init() {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session) {
-        currentUser = session.user;
-        showApp();
-        await loadUserData();
-      }
-      supabase.auth.onAuthStateChange((event, session) => {
+      try {
+        logDebug('Initialisiere Supabase...');
+        if (!window.supabase) {
+          logDebug('FEHLER: Supabase JS nicht geladen');
+          return;
+        }
+        supabaseClient = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey);
+        logDebug('Supabase Client erstellt');
+
+        const { data: { session }, error } = await supabaseClient.auth.getSession();
+        if (error) logDebug('Session-Fehler: ' + error.message);
         if (session) {
           currentUser = session.user;
           showApp();
-          loadUserData();
-        } else {
-          currentUser = null;
-          showAuth();
+          await loadUserData();
         }
-      });
+
+        supabaseClient.auth.onAuthStateChange((event, session) => {
+          logDebug('Auth event: ' + event);
+          if (session) {
+            currentUser = session.user;
+            showApp();
+            loadUserData();
+          } else {
+            currentUser = null;
+            showAuth();
+          }
+        });
+      } catch (e) {
+        logDebug('Init-Fehler: ' + e.message);
+      }
     }
 
     function showAuth() {
@@ -153,20 +182,28 @@
         return;
       }
 
+      if (!supabaseClient) {
+        status.className = 'error';
+        status.innerText = 'Supabase nicht initialisiert. Seite neu laden.';
+        logDebug('signIn: kein Client');
+        return;
+      }
+
       btn.disabled = true;
       btn.innerText = 'Sende...';
       status.className = '';
       status.innerText = 'Sende Magic Link...';
+      logDebug('Sende an: ' + email);
 
       try {
-        const { data, error } = await supabase.auth.signInWithOtp({
+        const { data, error } = await supabaseClient.auth.signInWithOtp({
           email,
           options: {
             emailRedirectTo: 'https://raphaelzuzak.github.io/italiano-lernen/'
           }
         });
 
-        console.log('Supabase response:', { data, error });
+        logDebug('Antwort: ' + JSON.stringify({ data, error }));
 
         if (error) {
           status.className = 'error';
@@ -176,7 +213,7 @@
           status.innerText = 'Link wurde gesendet! Prüfe deine E-Mail (auch Spam).';
         }
       } catch (e) {
-        console.error(e);
+        logDebug('Exception: ' + e.message);
         status.className = 'error';
         status.innerText = 'Fehler: ' + e.message;
       } finally {
@@ -186,17 +223,18 @@
     }
 
     async function signOut() {
-      await supabase.auth.signOut();
+      if (supabaseClient) await supabaseClient.auth.signOut();
     }
 
     async function loadUserData() {
-      const { data } = await supabase.from('user_settings').select('*').eq('user_id', currentUser.id).single();
+      if (!supabaseClient || !currentUser) return;
+      const { data, error } = await supabaseClient.from('user_settings').select('*').eq('user_id', currentUser.id).single();
+      if (error) logDebug('Load settings error: ' + error.message);
       if (data) {
         rules = data.rules || defaultRules();
-        if (data.api_key) document.getElementById('api-key')?.value = data.api_key;
       } else {
         rules = defaultRules();
-        await supabase.from('user_settings').insert({ user_id: currentUser.id, rules });
+        await supabaseClient.from('user_settings').insert({ user_id: currentUser.id, rules });
       }
       updateRulesDisplay();
     }
@@ -216,17 +254,20 @@ Wichtige Regeln:
     }
 
     function updateRulesDisplay() {
-      document.getElementById('rules-display').innerText = 'Aktuelle Regeln (gekürzt): ' + rules.substring(0, 180) + '...';
+      const el = document.getElementById('rules-display');
+      if (el) el.innerText = 'Aktuelle Regeln (gekürzt): ' + rules.substring(0, 180) + '...';
     }
 
     async function saveRules(newRules) {
       rules = newRules;
-      await supabase.from('user_settings').upsert({ user_id: currentUser.id, rules });
+      if (supabaseClient && currentUser) {
+        await supabaseClient.from('user_settings').upsert({ user_id: currentUser.id, rules });
+      }
       updateRulesDisplay();
     }
 
     async function callCloud(prompt) {
-      const { data } = await supabase.from('user_settings').select('api_key').eq('user_id', currentUser.id).single();
+      const { data } = await supabaseClient.from('user_settings').select('api_key').eq('user_id', currentUser.id).single();
       const key = data?.api_key;
       if (!key) throw new Error('Kein API-Key gespeichert');
 
