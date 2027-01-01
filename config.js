@@ -8,5 +8,5 @@ const CONFIG = {
 
   // Supabase
   supabaseUrl: 'https://lzurzyuawtvzmlgguxam.supabase.co',
-  supabaseKey: 'sb_publishable_rSsetxjslCM1nI7sdi_w9A_jrwLOm4t'
+  supabaseKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx6dXJ6eXVhd3R2em1sZ2d1eGFtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg3ODE1OTYsImV4cCI6MjExNDM1NzU5Nn0.AuuDgsAD6eppLvQUdEavfecF3TygwuwPec3aerC1qKU'
 };
