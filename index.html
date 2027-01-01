@@ -13,9 +13,13 @@
     #chat { min-height: 40vh; }
     textarea, button, input { padding: 12px; margin: 6px 0; width: 100%; box-sizing: border-box; font-size: 16px; }
     button { background: #1976d2; color: white; border: none; border-radius: 6px; cursor: pointer; }
+    button:disabled { background: #90caf9; cursor: not-allowed; }
     .rules { background: #fff8e1; padding: 10px; border-radius: 8px; margin-bottom: 15px; font-size: 13px; }
     .auth, .settings { background: #f0f0f0; padding: 12px; border-radius: 8px; margin-bottom: 15px; }
     .hidden { display: none; }
+    #auth-status { min-height: 1.4em; font-weight: 500; }
+    .success { color: #2e7d32; }
+    .error { color: #c62828; }
   </style>
 </head>
 <body>
@@ -23,8 +27,8 @@
 
   <div id="auth-section" class="auth">
     <h3>Anmelden</h3>
-    <input id="email" type="email" placeholder="E-Mail">
-    <button onclick="signIn()">Magic Link senden</button>
+    <input id="email" type="email" placeholder="E-Mail" required>
+    <button id="send-btn" onclick="signIn()">Magic Link senden</button>
     <p id="auth-status"></p>
   </div>
 
@@ -79,9 +83,44 @@
     }
 
     async function signIn() {
-      const email = document.getElementById('email').value;
-      const { error } = await supabase.auth.signInWithOtp({ email });
-      document.getElementById('auth-status').innerText = error ? error.message : 'Link wurde gesendet. Prüfe deine E-Mail.';
+      const emailInput = document.getElementById('email');
+      const btn = document.getElementById('send-btn');
+      const status = document.getElementById('auth-status');
+      const email = emailInput.value.trim();
+
+      if (!email || !email.includes('@')) {
+        status.className = 'error';
+        status.innerText = 'Bitte eine gültige E-Mail eingeben.';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerText = 'Sende...';
+      status.className = '';
+      status.innerText = 'Sende Magic Link...';
+
+      try {
+        const { error } = await supabase.auth.signInWithOtp({
+          email,
+          options: {
+            emailRedirectTo: window.location.origin + window.location.pathname
+          }
+        });
+
+        if (error) {
+          status.className = 'error';
+          status.innerText = 'Fehler: ' + (error.message || 'Link konnte nicht gesendet werden.');
+        } else {
+          status.className = 'success';
+          status.innerText = 'Link wurde gesendet! Prüfe deine E-Mail (auch Spam).';
+        }
+      } catch (e) {
+        status.className = 'error';
+        status.innerText = 'Fehler: ' + e.message;
+      } finally {
+        btn.disabled = false;
+        btn.innerText = 'Magic Link senden';
+      }
     }
 
     async function signOut() {
