@@ -39,16 +39,16 @@
       margin: 0 0 30px;
       font-size: 15px;
     }
-    input[type="email"] {
+    input[type="email"], input[type="password"] {
       width: 100%;
       padding: 14px 16px;
       border: 2px solid #e0e0e0;
       border-radius: 10px;
       font-size: 16px;
-      margin-bottom: 16px;
+      margin-bottom: 12px;
       transition: border 0.2s;
     }
-    input[type="email"]:focus {
+    input:focus {
       outline: none;
       border-color: #667eea;
     }
@@ -87,6 +87,12 @@
       word-break: break-all;
       text-align: left;
     }
+    .api-box {
+      background: #f8f9fa;
+      padding: 12px;
+      border-radius: 10px;
+      margin-bottom: 15px;
+    }
   </style>
 </head>
 <body>
@@ -97,15 +103,23 @@
       <input id="email" type="email" placeholder="Deine E-Mail" autocomplete="email">
       <button id="send-btn" onclick="signIn()">Magic Link senden</button>
       <p id="auth-status"></p>
-      <p style="margin-top:20px; font-size:12px; color:#999;">Version 3 – Debug-Modus</p>
+      <p style="margin-top:20px; font-size:12px; color:#999;">Version 4 – API-Key sichtbar</p>
       <div id="debug"></div>
     </div>
 
     <div id="app-section" class="app-section hidden">
-      <div style="margin-bottom:15px;">
+      <div style="margin-bottom:12px;">
         Eingeloggt als: <strong id="user-email"></strong>
         <button onclick="signOut()" style="width:auto; padding:6px 12px; margin-left:10px; font-size:14px;">Abmelden</button>
       </div>
+
+      <div class="api-box">
+        <strong>API-Key für die KI</strong> (wird nur bei dir gespeichert)
+        <input id="api-key" type="password" placeholder="xAI / Grok API-Key hier einfügen">
+        <button onclick="saveApiKey()" style="margin-top:8px;">API-Key speichern</button>
+        <p id="key-status" style="font-size:13px; margin:8px 0 0;"></p>
+      </div>
+
       <div id="rules-display" style="background:#fff8e1; padding:10px; border-radius:8px; font-size:13px; margin-bottom:15px;">Lade Regeln...</div>
       <div id="chat"></div>
       <textarea id="input" rows="3" placeholder="Antwort oder Änderungswunsch..."></textarea>
@@ -232,11 +246,35 @@
       if (error) logDebug('Load settings error: ' + error.message);
       if (data) {
         rules = data.rules || defaultRules();
+        if (data.api_key) {
+          const keyInput = document.getElementById('api-key');
+          if (keyInput) keyInput.value = data.api_key;
+          document.getElementById('key-status').innerText = 'API-Key ist gespeichert';
+          document.getElementById('key-status').className = 'success';
+        }
       } else {
         rules = defaultRules();
         await supabaseClient.from('user_settings').insert({ user_id: currentUser.id, rules });
       }
       updateRulesDisplay();
+    }
+
+    async function saveApiKey() {
+      const key = document.getElementById('api-key').value.trim();
+      const status = document.getElementById('key-status');
+      if (!key) {
+        status.className = 'error';
+        status.innerText = 'Bitte einen Key eingeben';
+        return;
+      }
+      const { error } = await supabaseClient.from('user_settings').upsert({ user_id: currentUser.id, api_key: key });
+      if (error) {
+        status.className = 'error';
+        status.innerText = 'Fehler: ' + error.message;
+      } else {
+        status.className = 'success';
+        status.innerText = 'API-Key gespeichert!';
+      }
     }
 
     function defaultRules() {
@@ -269,7 +307,7 @@ Wichtige Regeln:
     async function callCloud(prompt) {
       const { data } = await supabaseClient.from('user_settings').select('api_key').eq('user_id', currentUser.id).single();
       const key = data?.api_key;
-      if (!key) throw new Error('Kein API-Key gespeichert');
+      if (!key) throw new Error('Kein API-Key gespeichert. Bitte oben eintragen und speichern.');
 
       const response = await fetch(CONFIG.cloudUrl, {
         method: 'POST',
@@ -287,6 +325,7 @@ Wichtige Regeln:
         })
       });
       const result = await response.json();
+      if (result.error) throw new Error(result.error.message || 'API-Fehler');
       return result.choices?.[0]?.message?.content || 'Keine Antwort';
     }
 
