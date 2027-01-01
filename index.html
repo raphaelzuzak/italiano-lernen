@@ -6,44 +6,103 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-    body { font-family: system-ui; max-width: 700px; margin: 20px auto; padding: 15px; background: #fafafa; }
-    .message { margin: 12px 0; padding: 12px; border-radius: 10px; line-height: 1.4; }
-    .user { background: #e3f2fd; }
-    .ai { background: #fff; border: 1px solid #eee; }
-    #chat { min-height: 40vh; }
-    textarea, button, input { padding: 12px; margin: 6px 0; width: 100%; box-sizing: border-box; font-size: 16px; }
-    button { background: #1976d2; color: white; border: none; border-radius: 6px; cursor: pointer; }
-    button:disabled { background: #90caf9; cursor: not-allowed; }
-    .rules { background: #fff8e1; padding: 10px; border-radius: 8px; margin-bottom: 15px; font-size: 13px; }
-    .auth, .settings { background: #f0f0f0; padding: 12px; border-radius: 8px; margin-bottom: 15px; }
-    .hidden { display: none; }
-    #auth-status { min-height: 1.4em; font-weight: 500; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      margin: 0;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .container {
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+      width: 100%;
+      max-width: 420px;
+      overflow: hidden;
+    }
+    .auth-box {
+      padding: 40px 30px;
+      text-align: center;
+    }
+    .auth-box h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+      color: #333;
+    }
+    .auth-box p.subtitle {
+      color: #666;
+      margin: 0 0 30px;
+      font-size: 15px;
+    }
+    input[type="email"] {
+      width: 100%;
+      padding: 14px 16px;
+      border: 2px solid #e0e0e0;
+      border-radius: 10px;
+      font-size: 16px;
+      margin-bottom: 16px;
+      transition: border 0.2s;
+    }
+    input[type="email"]:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+    button {
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.2s;
+    }
+    button:hover { transform: translateY(-1px); }
+    button:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+    #auth-status {
+      margin-top: 16px;
+      min-height: 20px;
+      font-size: 14px;
+      font-weight: 500;
+    }
     .success { color: #2e7d32; }
     .error { color: #c62828; }
+    .app-section { padding: 20px; }
+    .hidden { display: none !important; }
+    .message { margin: 10px 0; padding: 12px; border-radius: 8px; }
+    .user { background: #e3f2fd; }
+    .ai { background: #f5f5f5; }
+    textarea { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #ddd; margin-top: 10px; }
   </style>
 </head>
 <body>
-  <h1>Italiano Lernen</h1>
-
-  <div id="auth-section" class="auth">
-    <h3>Anmelden</h3>
-    <input id="email" type="email" placeholder="E-Mail" required>
-    <button id="send-btn" onclick="signIn()">Magic Link senden</button>
-    <p id="auth-status"></p>
-  </div>
-
-  <div id="app-section" class="hidden">
-    <div class="settings">
-      Eingeloggt als: <strong id="user-email"></strong>
-      <button onclick="signOut()">Abmelden</button>
-      <br><br>
-      <input id="api-key" type="password" placeholder="API-Key">
-      <button onclick="saveApiKey()">Key speichern</button>
+  <div class="container">
+    <div id="auth-section" class="auth-box">
+      <h1>Italiano Lernen</h1>
+      <p class="subtitle">Melde dich an, um weiterzulernen</p>
+      <input id="email" type="email" placeholder="Deine E-Mail" autocomplete="email">
+      <button id="send-btn" onclick="signIn()">Magic Link senden</button>
+      <p id="auth-status"></p>
+      <p style="margin-top:20px; font-size:12px; color:#999;">Version 2 – mit verbessertem Feedback</p>
     </div>
-    <div class="rules" id="rules-display">Lade Regeln...</div>
-    <div id="chat"></div>
-    <textarea id="input" rows="3" placeholder="Antwort oder Änderungswunsch..."></textarea>
-    <button onclick="send()">Senden</button>
+
+    <div id="app-section" class="app-section hidden">
+      <div style="margin-bottom:15px;">
+        Eingeloggt als: <strong id="user-email"></strong>
+        <button onclick="signOut()" style="width:auto; padding:6px 12px; margin-left:10px; font-size:14px;">Abmelden</button>
+      </div>
+      <div id="rules-display" style="background:#fff8e1; padding:10px; border-radius:8px; font-size:13px; margin-bottom:15px;">Lade Regeln...</div>
+      <div id="chat"></div>
+      <textarea id="input" rows="3" placeholder="Antwort oder Änderungswunsch..."></textarea>
+      <button onclick="send()" style="margin-top:8px;">Senden</button>
+    </div>
   </div>
 
   <script src="config.js"></script>
@@ -100,21 +159,24 @@
       status.innerText = 'Sende Magic Link...';
 
       try {
-        const { error } = await supabase.auth.signInWithOtp({
+        const { data, error } = await supabase.auth.signInWithOtp({
           email,
           options: {
-            emailRedirectTo: window.location.origin + window.location.pathname
+            emailRedirectTo: 'https://raphaelzuzak.github.io/italiano-lernen/'
           }
         });
 
+        console.log('Supabase response:', { data, error });
+
         if (error) {
           status.className = 'error';
-          status.innerText = 'Fehler: ' + (error.message || 'Link konnte nicht gesendet werden.');
+          status.innerText = 'Fehler: ' + (error.message || JSON.stringify(error));
         } else {
           status.className = 'success';
           status.innerText = 'Link wurde gesendet! Prüfe deine E-Mail (auch Spam).';
         }
       } catch (e) {
+        console.error(e);
         status.className = 'error';
         status.innerText = 'Fehler: ' + e.message;
       } finally {
@@ -131,7 +193,7 @@
       const { data } = await supabase.from('user_settings').select('*').eq('user_id', currentUser.id).single();
       if (data) {
         rules = data.rules || defaultRules();
-        if (data.api_key) document.getElementById('api-key').value = data.api_key;
+        if (data.api_key) document.getElementById('api-key')?.value = data.api_key;
       } else {
         rules = defaultRules();
         await supabase.from('user_settings').insert({ user_id: currentUser.id, rules });
@@ -144,9 +206,7 @@
 
 Wichtige Regeln:
 - Max. 2 Fragen auf einmal
-- Format:
-1. ...
-2. ...
+- Format:\n1. ...\n2. ...
 - Immer Wort-für-Wort / Struktur in Klammern in der Lösung
 - Rechtschreibung hinweisen, kleinere Fehler nicht als wiederholbare Fehler behandeln
 - Phrasen, die als abgeschlossen markiert werden, länger nicht mehr abfragen
@@ -163,12 +223,6 @@ Wichtige Regeln:
       rules = newRules;
       await supabase.from('user_settings').upsert({ user_id: currentUser.id, rules });
       updateRulesDisplay();
-    }
-
-    async function saveApiKey() {
-      const key = document.getElementById('api-key').value;
-      await supabase.from('user_settings').upsert({ user_id: currentUser.id, api_key: key });
-      alert('API-Key gespeichert');
     }
 
     async function callCloud(prompt) {
@@ -218,7 +272,6 @@ Wichtige Regeln:
       } catch (e) {
         chat.innerHTML += `<div class="message ai">Fehler: ${e.message}</div>`;
       }
-      chat.scrollTop = chat.scrollHeight;
     }
 
     init();
